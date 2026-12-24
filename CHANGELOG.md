@@ -1,4 +1,4 @@
-## UNRELEASED
+## v0.5.0
 
 The `ring` and `aws_lc_rs` features were removed, and `aws-lc-rs` is now used unconditionally, since
 `ring` was deprecated because of missing PQC signatures (and it will never get them).
