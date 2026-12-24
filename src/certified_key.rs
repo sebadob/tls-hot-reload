@@ -2,7 +2,6 @@ use crate::error::Error;
 use arc_swap::ArcSwap;
 use notify::event::CreateKind;
 use notify::{EventKind, RecursiveMode, Watcher};
-use rustls::crypto::CryptoProvider;
 use rustls::pki_types::PrivateKeyDer;
 use rustls::server::{ClientHello, ResolvesServerCert};
 use rustls::sign::CertifiedKey;
@@ -159,8 +158,7 @@ impl CertifiedKeyWatched {
             }
         };
 
-        let provider = CryptoProvider::get_default().expect("rustls CryptoProvider not installed");
-        let ck = CertifiedKey::from_der(cert_chain, key, provider)
+        let ck = CertifiedKey::from_der(cert_chain, key, &crate::crypto_provider())
             .map_err(|err| Error::InvalidData(err.to_string()))?;
         ck.keys_match()
             .map_err(|err| Error::KeyMismatch(err.to_string()))?;
@@ -272,16 +270,12 @@ impl CertifiedKeyWatched {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::install_crypto_provider;
     use std::os::unix::fs::symlink;
-    use std::sync::Once;
     use std::time::Duration;
     use tokio::time::{Instant, sleep};
 
     #[test]
     fn load_der() {
-        install_crypto_provider();
-
         let ck = CertifiedKeyWatched::try_load("test_data/key.der", "test_data/certs.der").unwrap();
         ck.keys_match().unwrap();
         // TODO the DER loading currently can only load the first certificate and not a full chain
@@ -290,8 +284,6 @@ mod tests {
 
     #[test]
     fn load_pem() {
-        install_crypto_provider();
-
         let ck = CertifiedKeyWatched::try_load("test_data/key.pem", "test_data/certs.pem").unwrap();
         ck.keys_match().unwrap();
         assert_eq!(ck.cert.len(), 2);
@@ -299,8 +291,6 @@ mod tests {
 
     #[tokio::test]
     async fn key_drop_terminates_watcher() {
-        install_crypto_provider();
-
         let resolver = CertifiedKeyWatched::new("test_data/key.pem", "test_data/certs.pem")
             .await
             .unwrap();
@@ -322,8 +312,6 @@ mod tests {
         include_bytes!("../test_data/reload-b.pem"),
     ];
 
-    static CRYPTO: Once = Once::new();
-
     fn write_pair(directory: &Path, cert: &[u8]) -> TestResult {
         fs::create_dir_all(directory)?;
         fs::write(directory.join("tls.key"), KEY)?;
@@ -334,7 +322,6 @@ mod tests {
     async fn reader(
         directory: &Path,
     ) -> Result<std::sync::Arc<CertifiedKeyWatched>, Box<dyn std::error::Error>> {
-        CRYPTO.call_once(crate::install_crypto_provider);
         Ok(CertifiedKeyWatched::new(
             directory.join("tls.key").to_string_lossy().into_owned(),
             directory.join("tls.crt").to_string_lossy().into_owned(),

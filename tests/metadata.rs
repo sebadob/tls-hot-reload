@@ -3,7 +3,6 @@
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::Once;
 use std::time::Duration;
 use tls_hot_reload::{BundleCert, CertifiedKeyWatched, CertifiedKeysWatched};
 use tokio::time::{Instant, sleep};
@@ -13,8 +12,6 @@ const CERTS: [&[u8]; 2] = [
     include_bytes!("../test_data/certs.pem"),
     include_bytes!("../test_data/reload-a.pem"),
 ];
-
-static CRYPTO: Once = Once::new();
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
 
@@ -26,7 +23,6 @@ fn write_pair(directory: &Path, cert: &[u8]) -> TestResult {
 }
 
 async fn reader(directory: &Path) -> Result<Arc<CertifiedKeyWatched>, Box<dyn std::error::Error>> {
-    CRYPTO.call_once(tls_hot_reload::install_crypto_provider);
     Ok(CertifiedKeyWatched::new(
         directory.join("tls.key").to_string_lossy().into_owned(),
         directory.join("tls.crt").to_string_lossy().into_owned(),
@@ -95,7 +91,6 @@ async fn keys_cert_metadata_groups_by_sni() -> TestResult {
     let dir_b = tmp.path().join("b");
     write_pair(&dir_a, CERTS[0])?;
     write_pair(&dir_b, CERTS[1])?;
-    tls_hot_reload::install_crypto_provider();
     let bundle = CertifiedKeysWatched::new(vec![
         BundleCert {
             sni: "b.example".into(),
