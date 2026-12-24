@@ -13,10 +13,14 @@ compile_error!("You must activate only one of `ring` or `aws_lc_rs`");
 
 pub use certified_key::CertifiedKeyWatched;
 pub use certified_keys::{BundleCert, CertifiedKeysWatched};
+#[cfg(feature = "metadata")]
+pub use metadata::{CertMetadata, CertifiedKeyMetadata};
 
 mod certified_key;
 mod certified_keys;
 pub mod error;
+#[cfg(feature = "metadata")]
+mod metadata;
 
 /// Creates a simple `rustls::ServerConfig` with automatic hot-reloading of TLS certificates
 /// whenever the given `key_path` / `cert_path` are updated.
