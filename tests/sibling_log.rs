@@ -5,7 +5,6 @@ use tokio::time::{Instant, sleep};
 #[tokio::test]
 async fn sibling_log_does_not_trigger_a_reload_feedback_loop()
 -> Result<(), Box<dyn std::error::Error>> {
-    tls_hot_reload::install_crypto_provider();
     let directory = tempfile::tempdir()?;
     let key = directory.path().join("tls.key");
     let cert = directory.path().join("tls.crt");

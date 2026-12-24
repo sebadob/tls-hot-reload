@@ -14,14 +14,17 @@ The implementation is completely framework / server agnostic and works anywhere 
 In the most simple form, the only thing you need to do is:
 
 ```rust,notest
-let tls_config = tls_hot_reload::load_server_config("tls/key.pem", "tls/cert.pem").await;
+let tls_config = tls_hot_reload::load_server_config("tls/key.pem", "tls/cert.pem").await?;
 ```
 
 If you want to build your own custom `ServerConfig`, you can create the `CertifiedKeyWatched` directly:
 
 ```rust,notest
-let ck = CertifiedKeyWatched::new(key_path, cert_path).await?;
-ServerConfig::builder().with_no_client_auth().with_cert_resolver(ck)
+let ck = tls_hot_reload::CertifiedKeyWatched::new(key_path, cert_path).await?;
+rustls::ServerConfig::builder_with_provider(tls_hot_reload::crypto_provider())
+    .with_safe_default_protocol_versions()?
+    .with_no_client_auth()
+    .with_cert_resolver(ck)
 ```
 
 You can also use `CertifiedKeysWatched::new()` to provide a `Vec<BundleCert>` of certificates / paths which then will be

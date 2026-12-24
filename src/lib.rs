@@ -2,14 +2,10 @@
 
 #![forbid(unsafe_code)]
 
+use crate::error::Error;
 use rustls::crypto::CryptoProvider;
+use std::sync::Arc;
 use std::time::Duration;
-
-#[cfg(all(not(feature = "ring"), not(feature = "aws_lc_rs")))]
-compile_error!("You must activate either `ring` or `aws_lc_rs`");
-
-#[cfg(all(feature = "ring", feature = "aws_lc_rs"))]
-compile_error!("You must activate only one of `ring` or `aws_lc_rs`");
 
 pub use certified_key::CertifiedKeyWatched;
 pub use certified_keys::{BundleCert, CertifiedKeysWatched};
@@ -28,69 +24,63 @@ mod metadata;
 /// If you want to create a custom config:
 ///
 /// ```rust,notest
-/// let ck = CertifiedKeyWatched::new(key_path, cert_path).await?;
-/// rustls::ServerConfig::builder()
+/// let ck = tls_hot_reload::CertifiedKeyWatched::new(key_path, cert_path).await?;
+/// rustls::ServerConfig::builder_with_provider(tls_hot_reload::crypto_provider())
+///     .with_safe_default_protocol_versions()?
 ///     .with_no_client_auth()
 ///     .with_cert_resolver(ck)
 /// ```
 ///
-/// # Panics
+/// # Errors
 ///
-/// If the given paths or key + cert combination is invalid.
-pub async fn load_server_config<K, C>(key_path: K, cert_path: C) -> rustls::ServerConfig
+/// If the given paths or key + cert combination are invalid.
+pub async fn load_server_config<K, C>(
+    key_path: K,
+    cert_path: C,
+) -> Result<rustls::ServerConfig, Error>
 where
     K: Into<String>,
     C: Into<String>,
 {
-    install_crypto_provider();
+    let ck = CertifiedKeyWatched::new(key_path, cert_path).await?;
 
-    let ck = match CertifiedKeyWatched::new(key_path, cert_path).await {
-        Ok(ck) => ck,
-        Err(err) => {
-            panic!("Cannot load TLS certificates: {:?}", err)
-        }
-    };
-
-    rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_cert_resolver(ck)
+    Ok(
+        rustls::ServerConfig::builder_with_provider(crypto_provider())
+            .with_safe_default_protocol_versions()?
+            .with_no_client_auth()
+            .with_cert_resolver(ck),
+    )
 }
 
 /// The same as `load_server_config`, but will use a polling file watcher as the backend. This will
 /// detect changes not instantly, but fix issues on filesystems like NFS, where `inotify` event do
 /// not work.
+///
+/// # Errors
+///
+/// If the given paths or key + cert combination are invalid.
 pub async fn load_server_config_polling<K, C>(
     key_path: K,
     cert_path: C,
     poll_interval: Duration,
-) -> rustls::ServerConfig
+) -> Result<rustls::ServerConfig, Error>
 where
     K: Into<String>,
     C: Into<String>,
 {
-    install_crypto_provider();
+    let ck = CertifiedKeyWatched::new_polling(key_path, cert_path, poll_interval).await?;
 
-    let ck = match CertifiedKeyWatched::new_polling(key_path, cert_path, poll_interval).await {
-        Ok(ck) => ck,
-        Err(err) => {
-            panic!("Cannot load TLS certificates: {:?}", err)
-        }
-    };
-
-    rustls::ServerConfig::builder()
-        .with_no_client_auth()
-        .with_cert_resolver(ck)
+    Ok(
+        rustls::ServerConfig::builder_with_provider(crypto_provider())
+            .with_safe_default_protocol_versions()?
+            .with_no_client_auth()
+            .with_cert_resolver(ck),
+    )
 }
 
-/// Checks if the `rustls::CryptoProvider` is already installed and installs it, if not.
-pub fn install_crypto_provider() {
-    if CryptoProvider::get_default().is_none() {
-        // A failure here can only happen during a race condition, e.g. from inside tests, or when
-        // a user initializes multiple single keys concurrently. We don't care if that fails, since
-        // they would all be the same provider anyway.
-        #[cfg(feature = "ring")]
-        let _ = rustls::crypto::ring::default_provider().install_default();
-        #[cfg(feature = "aws_lc_rs")]
-        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    }
+/// Returns the crypto provider used by this crate, backed by aws-lc-rs. Use it with
+/// `rustls::ServerConfig::builder_with_provider()` when building a custom config. A new provider
+/// is constructed on every call.
+pub fn crypto_provider() -> Arc<CryptoProvider> {
+    Arc::new(rustls::crypto::aws_lc_rs::default_provider())
 }
