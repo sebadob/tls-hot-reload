@@ -7,6 +7,8 @@ New optional `metadata` feature. `CertifiedKeyWatched::metadata()` returns a lea
 `CertifiedKeyMetadata` handle whose `cert_metadata()` returns each certificate's subject common
 name, `not_before`, and `not_after`.
 
+MSRV was bumped to `1.91.1`.
+
 ## v0.4.1
 
 `v0.4.0` broke the compilation on MacOS and Windows. With the introduction of the new `PollWatcher`,
