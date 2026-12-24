@@ -20,7 +20,7 @@ pub struct BundleCert {
 /// each SNI you want to use it with.
 #[derive(Debug)]
 pub struct CertifiedKeysWatched {
-    keys: BTreeMap<String, Arc<CertifiedKeyWatched>>,
+    pub(crate) keys: BTreeMap<String, Arc<CertifiedKeyWatched>>,
 }
 
 impl ResolvesServerCert for CertifiedKeysWatched {

@@ -1,3 +1,12 @@
+## Unreleased
+
+New optional `metadata` feature. `CertifiedKeyWatched::metadata()` returns a lean
+`CertifiedKeyMetadata` handle whose `cert_metadata()` reads the live certificate store on every
+call and returns each certificate's subject common name, `not_before`, and `not_after` (UTC
+seconds since the Unix epoch), leaf first, and whose `next_expiry()` returns the soonest of them.
+`CertifiedKeysWatched::cert_metadata()` returns every certificate grouped by SNI, and its
+`next_expiry()` spans all SNIs. `x509-parser` is only a dependency when this feature is enabled.
+
 ## v0.4.1
 
 `v0.4.0` broke the compilation on MacOS and Windows. With the introduction of the new `PollWatcher`,

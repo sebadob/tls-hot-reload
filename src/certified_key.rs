@@ -13,6 +13,7 @@ use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
+
 use tokio::sync::Mutex;
 use tokio::task;
 use tracing::{debug, error, info};
@@ -24,7 +25,7 @@ use tracing::{debug, error, info};
 pub struct CertifiedKeyWatched {
     key_path: String,
     cert_path: String,
-    cert_key: ArcSwap<CertifiedKey>,
+    pub(crate) cert_key: ArcSwap<CertifiedKey>,
     watcher: Mutex<Option<KeyWatcher>>,
 }
 

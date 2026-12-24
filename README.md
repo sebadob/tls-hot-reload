@@ -27,6 +27,13 @@ ServerConfig::builder().with_no_client_auth().with_cert_resolver(ck)
 You can also use `CertifiedKeysWatched::new()` to provide a `Vec<BundleCert>` of certificates / paths which then will be
 resolved via SNI from the `ClientHello`.
 
+With the optional `metadata` feature enabled, `CertifiedKeyWatched::metadata()` returns a lean
+`CertifiedKeyMetadata` handle. Its `cert_metadata()` gives you the common name and validity
+(`not_before` / `not_after`, UTC seconds since the Unix epoch) of every certificate in the served
+chain, leaf first, and its `next_expiry()` the soonest of them, always reflecting the latest
+hot-reload. `CertifiedKeysWatched::cert_metadata()` returns every certificate grouped by SNI, and
+its `next_expiry()` spans all SNIs.
+
 > If you have your certs on e.g. an NFS backend, the default watcher will not work, since the kernel cannot provide
 > proper `inotify` events. In that case, you should use the `PollWatcher` backend via either
 > `load_server_config_polling()` or `CertifiedKeyWatched::new_polling()`.
